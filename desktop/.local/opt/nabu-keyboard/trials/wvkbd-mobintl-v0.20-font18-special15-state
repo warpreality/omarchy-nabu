@@ -1,0 +1,3 @@
+#!/bin/sh
+export OMARCHY_PATH=/usr/share/omarchy
+exec /usr/share/omarchy/trials/wvkbd-mobintl-v0.20-font18-special15-state "$@" -l full,cyrillic,special --landscape-layers landscape,cyrillic,landscapespecial

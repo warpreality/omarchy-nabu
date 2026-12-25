@@ -1,0 +1,33 @@
+--- a/usr/share/omarchy/shell/Commons/RotationLockState.qml
++++ b/usr/share/omarchy/shell/Commons/RotationLockState.qml
+@@ -59,8 +59,10 @@
+ 
+   Process {
+     id: probe
+-    command: ["busctl", "get-property", "net.hadess.SensorProxy", "/net/hadess/SensorProxy",
+-      "net.hadess.SensorProxy", "HasAccelerometer"]
++    // Nabu reads the Qualcomm accelerometer directly through libssc.
++    command: ["sh", "-c",
++      "if systemctl --user is-active --quiet nabu-rotate.service; then echo 'b true'; " +
++      "else exec busctl get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer; fi"]
+     stdout: StdioCollector { id: probeOut }
+     onExited: function(exitCode) {
+       root.sensor = exitCode === 0 && probeOut.text.trim() === "b true"
+@@ -69,11 +71,13 @@
+ 
+   AfterStartup { onTriggered: probe.running = true }
+ 
+-  // The proxy may still be starting when the shell does: ask once more.
++  // Allow the session and delayed sensor service to start.
+   Timer {
+-    interval: 10000
+-    running: true
+-    onTriggered: if (!root.sensor) probe.running = true
++    property int attempts: 0
++    interval: 2000
++    running: !root.sensor && attempts < 15
++    repeat: true
++    onTriggered: { attempts++; probe.running = true }
+   }
+ 
+   FileView {

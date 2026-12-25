@@ -1,0 +1,13 @@
+[Unit]
+Description=Nabu USB Ethernet
+Requires=sys-kernel-config.mount
+After=sys-kernel-config.mount systemd-modules-load.service
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nabu-usb
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

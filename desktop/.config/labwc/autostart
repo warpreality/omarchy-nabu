@@ -1,0 +1,35 @@
+#!/bin/sh
+# Labwc runs this when the tablet session starts. The session itself (the
+# shell, the keyboard, rotation, brightness) comes from the omarchy-a package
+# and is updated with it; add your own commands below that line.
+# Apply the saved scale before Qt starts on the Xiaomi panel.
+scale=$(awk -F "\t" '$NF=="DSI-1"{print $3}' "$HOME/.local/state/omarchy/monitors/settings")
+[ -z "$scale" ] || wlr-randr --output DSI-1 --scale "$scale" || true
+# Only the keyboard launcher needs the local set of wvkbd layers.
+startup=/usr/share/omarchy/default/labwc/autostart
+if [ -x "$HOME/.local/opt/nabu-keyboard/trials/wvkbd-mobintl-v0.20-font18-special15-state" ] &&
+   sed 's|^"$OMARCHY_PATH/bin/omarchy-keyboard" run |OMARCHY_PATH="$HOME/.local/opt/nabu-keyboard" /usr/bin/omarchy-keyboard run |' "$startup" > "$XDG_RUNTIME_DIR/nabu-autostart"; then
+    startup=$XDG_RUNTIME_DIR/nabu-autostart
+fi
+if grep -aq '^okay' /sys/firmware/devicetree/base/soc@0/remoteproc@2400000/status &&
+   sed '/^\/usr\/libexec\/arch-ipad-rotate-output /d' "$startup" > "$XDG_RUNTIME_DIR/nabu-rotation-startup"; then
+    startup=$XDG_RUNTIME_DIR/nabu-rotation-startup
+    (sleep 8; systemctl --user restart nabu-rotate.service) &
+fi
+. "$startup"
+# Reload Novatek firmware after the panel turns on if the IRQ stayed silent.
+(
+    sleep 2
+    # Some cold boots register one spurious IRQ and then fail Novatek reset.
+    for attempt in 1 2; do
+        awk '/NVT-ts-spi/ {for(i=2; $i ~ /^[0-9]+$/; i++) n+=$i; seen=1} END {exit !(seen && n<=1)}' /proc/interrupts || exit 0
+        grep -qx enabled /sys/class/drm/card*-DSI-1/enabled || exit 0
+        trap 'wlr-randr --output DSI-1 --on' EXIT
+        wlr-randr --output DSI-1 --off || exit 1
+        sleep 2
+        wlr-randr --output DSI-1 --on --scale "${scale:-2}" || exit 1
+        trap - EXIT
+        sleep 2
+        journalctl -k -b -q --no-pager -o cat | awk '/nvt_update_firmware.*success/{bad=0} /nvt_check_fw_reset_state.*retry=51/{bad=1} END {exit !bad}' || exit 0
+    done
+) &

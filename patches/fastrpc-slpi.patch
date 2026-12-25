@@ -1,0 +1,90 @@
+--- a/drivers/misc/fastrpc.c
++++ b/drivers/misc/fastrpc.c
+@@ -22,6 +22,7 @@
+ #include <linux/firmware/qcom/qcom_scm.h>
+ #include <uapi/misc/fastrpc.h>
+ #include <linux/of_reserved_mem.h>
++#include <linux/iommu.h>
+ #include <linux/bits.h>
+ 
+ #define ADSP_DOMAIN_ID (0)
+@@ -190,6 +191,8 @@
+ };
+ 
+ struct fastrpc_buf {
++	struct iommu_domain *slpi_domain;
++	size_t slpi_len;
+ 	struct fastrpc_user *fl;
+ 	struct dma_buf *dmabuf;
+ 	struct device *dev;
+@@ -414,7 +417,10 @@
+ 
+ static void fastrpc_buf_free(struct fastrpc_buf *buf)
+ {
+-	dma_free_coherent(buf->dev, buf->size, buf->virt,
++	if (buf->slpi_len && WARN_ON(iommu_unmap(buf->slpi_domain, buf->dma_addr,
++                                                buf->slpi_len) != buf->slpi_len))
++        return;
++    dma_free_coherent(buf->dev, buf->size, buf->virt,
+ 			  fastrpc_ipa_to_dma_addr(buf->fl->cctx, buf->dma_addr));
+ 	kfree(buf);
+ }
+@@ -452,6 +458,35 @@
+ 	return 0;
+ }
+ 
++/* SM8150 SLPI keeps the stream selector in the IOVA. Mirror only the
++ * allocated pages in the same bank, above its 32-bit DMA allocator. */
++static int nabu_slpi_map(struct fastrpc_buf *b, dma_addr_t low)
++{
++    struct iommu_domain *d = iommu_get_domain_for_dev(b->dev);
++    size_t off;
++    int err;
++
++    if (!d || !low || upper_32_bits(low) || !upper_32_bits(b->dma_addr) ||
++        dma_get_mask(b->dev) > DMA_BIT_MASK(32) ||
++        b->dma_addr + PAGE_ALIGN(b->size) - 1 > d->geometry.aperture_end)
++        return -ERANGE;
++    b->slpi_domain = d;
++    for (off = 0; off < b->size; off += PAGE_SIZE) {
++        phys_addr_t pa = iommu_iova_to_phys(d, low + off);
++        dma_addr_t addr = b->dma_addr + off;
++        if (!pa || iommu_iova_to_phys(d, addr))
++            return -EINVAL;
++        err = iommu_map(d, addr, pa, PAGE_SIZE, IOMMU_READ | IOMMU_WRITE, GFP_KERNEL);
++        if (err)
++            return err;
++        b->slpi_len += PAGE_SIZE;
++        if (iommu_iova_to_phys(d, addr) != pa)
++            return -EIO;
++    }
++    dev_info_once(b->dev, "Nabu SLPI stream mapping verified\n");
++    return 0;
++}
++
+ static int fastrpc_buf_alloc(struct fastrpc_user *fl, struct device *dev,
+ 			     u64 size, struct fastrpc_buf **obuf)
+ {
+@@ -463,9 +498,19 @@
+ 		return ret;
+ 
+ 	buf = *obuf;
+-
+-	if (fl->sctx && fl->sctx->sid)
+-		buf->dma_addr += fastrpc_sid_offset(fl->cctx, fl->sctx);
++    if (fl->sctx && fl->sctx->sid) {
++        dma_addr_t low = buf->dma_addr;
++        buf->dma_addr += fastrpc_sid_offset(fl->cctx, fl->sctx);
++        if (fl->cctx->domain_id == SDSP_DOMAIN_ID) {
++            ret = nabu_slpi_map(buf, low);
++            if (ret) {
++                dev_err(dev, "SLPI map rejected: %d\n", ret);
++                fastrpc_buf_free(buf);
++                *obuf = NULL;
++                return ret;
++            }
++        }
++    }
+ 
+ 	return 0;
+ }

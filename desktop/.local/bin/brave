@@ -1,0 +1,7 @@
+#!/bin/sh
+if [ -r /opt/nabu-vpu/vpu_drv_video.so ] && [ -w /dev/dma_heap/system ] && grep -qsx qcom-iris-decoder /sys/class/video4linux/video*/name; then
+    export LIBVA_DRIVER_NAME=vpu LIBVA_DRIVERS_PATH=/opt/nabu-vpu
+    export FD_MESA_DEBUG=noubwc,notile
+    exec /usr/bin/brave --enable-features=VaapiVideoDecoder,AcceleratedVideoDecodeLinuxGL,VaapiIgnoreDriverChecks "$@"
+fi
+exec /usr/bin/brave "$@"

@@ -1,0 +1,16 @@
+--- a/iris.dtsi
++++ b/iris.dtsi
+@@ -5,13 +5,6 @@
+  * This file appends to the base SM8150 and nabu device trees so that
+  * sm8150.dtsi and sm8150-xiaomi-nabu.dts remain untouched.
+  */
+-
+-&{/reserved-memory/ramoops@b0000000} {
+-	/* Keep the complete printk console across hard resets. */
+-	record-size = <0>;
+-	console-size = <0x400000>;
+-	ecc-size = <0>;
+-};
+ 
+ &soc {
+ 	venus: video-codec@aa00000 {

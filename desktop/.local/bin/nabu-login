@@ -1,0 +1,8 @@
+#!/bin/bash
+# Keep Omarchy's login checks and use its stock compositor after a quick failure.
+session=/usr/libexec/arch-ipad-login-session
+if [[ -x $HOME/.local/bin/nabu-labwc ]] && grep -q '^  /usr/bin/labwc -m ' "$session"; then
+  source <(sed 's|^  /usr/bin/labwc -m |  if ((quick == 0)) \&\& [[ -x $HOME/.local/bin/nabu-labwc ]]; then compositor=$HOME/.local/bin/nabu-labwc; else compositor=/usr/bin/labwc; fi\n  "$compositor" -m |' "$session")
+else
+  exec "$session"
+fi

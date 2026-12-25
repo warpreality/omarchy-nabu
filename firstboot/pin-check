@@ -1,0 +1,14 @@
+#!/bin/sh
+# Lock-screen PIN check for the orchard-pin PAM service (pam_exec expose_authtok).
+# The PIN arrives on stdin, NUL-terminated; /etc/orchard/pin holds user:sha512-crypt.
+PATH=/usr/bin:/bin
+pin=$(tr -d '\000')
+case $pin in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) exit 1 ;; esac
+while IFS=: read -r user hash; do
+    [ "$user" = "$PAM_USER" ] || continue
+    salt=${hash#\$6\$}
+    salt=${salt%%\$*}
+    [ "$(printf '%s' "$pin" | openssl passwd -6 -salt "$salt" -stdin)" = "$hash" ]
+    exit
+done < /etc/orchard/pin
+exit 1

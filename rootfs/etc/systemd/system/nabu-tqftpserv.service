@@ -1,0 +1,10 @@
+[Unit]
+Description=Nabu Qualcomm tqftpserv
+After=systemd-udev-trigger.service
+[Service]
+Environment=LD_LIBRARY_PATH=/usr/local/lib/nabu
+ExecStart=/usr/local/lib/nabu/tqftpserv
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

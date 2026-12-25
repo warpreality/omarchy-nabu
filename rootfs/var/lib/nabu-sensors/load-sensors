@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$(uname -r)" = 7.0.9-0.sm8150.fc45.aarch64 ] && grep -aq '^okay' /sys/firmware/devicetree/base/soc@0/remoteproc@2400000/status; then
+    /usr/bin/insmod /var/lib/nabu-sensors/fastrpc.ko && exit 0
+fi
+exec /usr/bin/modprobe --ignore-install fastrpc

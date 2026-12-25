@@ -1,0 +1,11 @@
+[Unit]
+Description=Iris decoder for Nabu VPU
+ConditionPathExists=/sys/firmware/devicetree/base/soc@0/video-codec@aa00000
+ConditionKernelVersion=7.0.9-0.sm8150.fc45.aarch64
+After=systemd-modules-load.service
+[Service]
+Type=oneshot
+ExecStart=/opt/nabu-vpu/start
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

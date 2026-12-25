@@ -1,0 +1,12 @@
+[Unit]
+Description=Nabu SLPI sensor registry
+ConditionKernelVersion=7.0.9-0.sm8150.fc45.aarch64
+ConditionPathExists=/dev/fastrpc-sdsp
+[Service]
+DynamicUser=yes
+SupplementaryGroups=fastrpc
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ExecCondition=/usr/bin/sha256sum -c /var/lib/nabu-sensors/module.id
+ExecStart=/var/lib/nabu-sensors/hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s -R /var/lib/nabu-sensors/rpc

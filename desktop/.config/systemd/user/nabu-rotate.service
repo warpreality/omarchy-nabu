@@ -1,0 +1,7 @@
+[Unit]
+Description=Nabu automatic screen rotation
+ConditionPathExists=/dev/fastrpc-sdsp
+[Service]
+ExecStart=%h/.local/bin/nabu-rotate
+Restart=always
+RestartSec=5

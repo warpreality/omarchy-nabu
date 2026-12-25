@@ -1,0 +1,18 @@
+#!/bin/bash
+lib=$HOME/.local/opt/nabu-gpu/usr/lib
+log=$XDG_RUNTIME_DIR/nabu-gpu.log
+for connector in /sys/class/drm/card*-DSI-1; do
+  card=${connector##*/}
+  card=${card%-DSI-1}
+  render=$(basename /sys/class/drm/"$card"/device/drm/renderD* 2>/dev/null) || continue
+  [[ -c /dev/dri/$render && -c /dev/dri/$card ]] || continue
+  gpu=(env -u LIBGL_ALWAYS_SOFTWARE -u QT_QUICK_BACKEND LD_LIBRARY_PATH="$lib" LIBGL_DRIVERS_PATH="$lib/dri" GBM_BACKENDS_PATH="$lib/gbm" WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE="/dev/dri/$render" WLR_DRM_DEVICES="/dev/dri/$card" QSG_RHI_BACKEND=opengl QSG_NO_DEPTH_BUFFER=1 QSG_NO_STENCIL_BUFFER=1 FD_MESA_DEBUG=sysmem,noubwc)
+  if [[ ! -e $HOME/.config/labwc/software-only && -r $lib/dri/msm_dri.so ]] &&
+     timeout -k 1 10 "${gpu[@]}" /usr/lib/omarchy-a/gpu-probe "/dev/dri/$render" "/dev/dri/$card" >"$log" 2>&1 &&
+     grep -q 'GPU-PROBE PASS renderer=FD640' "$log"; then
+    if [[ ${1:-} == --test ]]; then cat "$log"; exit 0; fi
+    exec "${gpu[@]}" /usr/bin/labwc "$@"
+  fi
+done
+[[ ${1:-} != --test ]] || exit 1
+exec /usr/bin/labwc "$@"

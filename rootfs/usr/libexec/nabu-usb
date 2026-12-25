@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd /sys/kernel/config/usb_gadget
+mkdir -p nabu
+cd nabu
+echo 0x1d6b > idVendor
+echo 0x0104 > idProduct
+mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/ecm.usb0
+echo Xiaomi > strings/0x409/manufacturer
+echo 'Nabu USB Ethernet' > strings/0x409/product
+echo nabu > strings/0x409/serialnumber
+echo ECM > configs/c.1/strings/0x409/configuration
+test -L configs/c.1/ecm.usb0 || ln -s functions/ecm.usb0 configs/c.1/
+for udc in /sys/class/udc/*; do
+    test -e "$udc" || continue
+    echo "${udc##*/}" > UDC
+    exit 0
+done
+exit 1

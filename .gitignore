@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.ko
+*.efi
+*.img
+*.raw
+*.rpm
+*.log
+*.mbn
+*.so*
+*.key
+*.pem
+.env
+out/
+inputs/

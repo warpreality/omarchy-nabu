@@ -1,0 +1,12 @@
+#%PAM-1.0
+# Orchard PIN: 6 digits, 5 tries, then locked for 5 minutes. It signs in at
+# boot and unlocks the screen only; sudo and SSH never accept it. The lock
+# runs this as the user, so the tally lives in a directory the user owns.
+auth     requisite                pam_nologin.so
+auth     required                 pam_faillock.so preauth dir=/var/lib/orchard/pin-tally deny=5 unlock_time=300
+auth     [success=1 default=bad]  pam_exec.so quiet expose_authtok /usr/lib/orchard/pin-check
+auth     [default=die]            pam_faillock.so authfail dir=/var/lib/orchard/pin-tally deny=5 unlock_time=300
+auth     sufficient               pam_faillock.so authsucc dir=/var/lib/orchard/pin-tally deny=5 unlock_time=300
+auth     required                 pam_deny.so
+account  include                  system-local-login
+session  include                  system-local-login

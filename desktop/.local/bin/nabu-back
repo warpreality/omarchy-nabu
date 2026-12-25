@@ -1,0 +1,5 @@
+#!/bin/bash
+if [[ -s $XDG_RUNTIME_DIR/omarchy-notification-center-open || -s $XDG_RUNTIME_DIR/omarchy-control-center-open ]]; then
+  exec /usr/bin/omarchy-bottom-swipe
+fi
+exec /usr/libexec/omarchy-wtype -k F24

@@ -1,0 +1,15 @@
+#!/bin/bash
+set -eu
+cd /opt/nabu-vpu
+grep -aq 'qcom,sm8150-iris' /sys/firmware/devicetree/base/soc@0/video-codec@aa00000/compatible
+modprobe -a v4l2-mem2mem videobuf2-v4l2 videodev llcc-qcom videobuf2-dma-contig videobuf2-common mdt_loader
+test -d /sys/module/videocc_sm8150 || insmod ./videocc-sm8150.ko
+test -d /sys/module/qcom_iris || insmod ./qcom-iris.ko allow_fw_boot=1 cached_capture=1
+for i in {1..50}; do
+  if grep -qsx qcom-iris-decoder /sys/class/video4linux/video*/name; then
+    setfacl -m u:tablet:rw /dev/dma_heap/system
+    exit 0
+  fi
+  sleep .1
+done
+exit 1
